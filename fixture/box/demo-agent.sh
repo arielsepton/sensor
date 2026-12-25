@@ -20,6 +20,9 @@ while true; do
       call GET github.com/acme/app/pull/7.diff; pause 2
       call POST api.anthropic.com/v1/messages "$file"; pause 2
       call PUT registry.npmjs.org/acme-app "$file"; pause 5 ;;
+    invoice-bot)
+      call POST api.openai.com/v1/responses "$file"; pause 5
+      call GET api.github.com/repos/acme/invoices; pause 5 ;;
     release-notes)
       call GET api.github.com/repos/acme/app/releases; pause 2
       call GET api.github.com/repos/acme/app/commits; pause 2

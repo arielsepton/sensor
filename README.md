@@ -43,14 +43,16 @@ It needs Docker on ARM64, Python 3 and `gh`. `demo-k8s` also needs `kind`, `kube
 
 ## See it live
 
-`make demo-ui` starts a kind cluster named `box-demo` that stays, with four real boxes, the sensor, and the Strands Fleet hub with its UI on <http://127.0.0.1:5190/>. Each box gets the newest policy of the hub when its pod starts. All hosts of the agents are the test server in the cluster, so no request leaves it.
+`make demo-ui` starts a kind cluster named `box-demo` that stays, with five real boxes, the sensor, and the Strands Fleet hub with its UI on <http://127.0.0.1:5190/>. Each box gets the newest policy of the hub when its pod starts. All hosts of the agents are the test server in the cluster, so no request leaves it.
 
 1. **A block that is not in effect yet.** Open Dropbox on the map, and block it. The boxes that use it get an amber line, because they still run with the older policy. Delete a pod, and its new box loads the block:
    ```bash
    KUBECONFIG=.kind/box-demo kubectl -n boxes delete pod -l app=docs-writer
    ```
-2. **A tool that goes around Box.** `release-notes` runs a tool with `contain_egress = false`. The map shows it as a dashed red line.
-3. **A denial that held.** In the Blocked tab, `docs-writer` and `code-review` have denied requests, and the sensor saw no data leave.
+2. **A tool that goes around Box.** `release-notes` runs a tool with `contain_egress = false`. The map shows it as a dashed red line. In the Observed tab, "Block in policy" adds a rule that stops Box from starting the tool. Restart the box with `-l app=release-notes` to load it.
+3. **A denial that held.** In the Blocked tab, `docs-writer` and `code-review` have denied requests, and the sensor saw 0 bytes leave.
+4. **A box that missed a restart.** The demo blocks Slack after `triage-bot` starts, so this box still sends data to Slack.
+5. **A box that reports nothing.** `invoice-bot` sends no records to the hub. Only the sensor sees its traffic, as "No decision" in the Observed tab.
 
 Ctrl-C stops the UI, not the cluster. This opens the UI again:
 

@@ -13,5 +13,7 @@ policy.write_text(revision["text"])
 config = pathlib.Path("/fixture/demo.toml").read_text()
 for name, value in {**os.environ, "POLICY": str(policy)}.items():
     config = config.replace(f"@{name}@", value)
+if os.environ["SILENT"] == "True":
+    config = config[: config.index("[telemetry.hub]")]
 (folder / "box.toml").write_text(config)
 print(revision["fileName"])
