@@ -1,0 +1,3 @@
+
+@id("release_check")
+permit (principal, action == Box::Action::"shell:spawn", resource);

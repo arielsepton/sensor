@@ -27,8 +27,12 @@ class Handler(socketserver.BaseRequestHandler):
             stream = tls.makefile("rb")
             while line := stream.readline().decode().strip():
                 method, path, _ = line.split(" ", 2)
-                while stream.readline().strip():
-                    pass
+                length = 0
+                while header := stream.readline().decode().strip():
+                    name, _, value = header.partition(":")
+                    if name.lower() == "content-length":
+                        length = int(value)
+                stream.read(length)
                 log("request", client=client, method=method, path=path)
                 tls.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nok\n")
 

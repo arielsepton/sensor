@@ -1,0 +1,26 @@
+name = "@NAME@"
+box_dir = "/work/state"
+policy = "@POLICY@"
+
+[agent]
+command = ["/usr/bin/bash", "--noprofile", "--norc", "/fixture/demo-agent.sh"]
+workspace = "/work/project"
+env = { PATH = "/usr/bin", HOME = "/work/project", LANG = "C.UTF-8", ROLE = "@NAME@" }
+
+[agent.filesystem]
+read_file = ["/fixture/demo-agent.sh"]
+exec = ["/usr/bin/curl"]
+
+[tool.direct-client]
+command = ["/opt/fixture/direct-client"]
+
+[tool.direct-client.filesystem]
+read_file = ["/certs/ca.pem", "/etc/resolv.conf", "/etc/hosts", "/etc/nsswitch.conf"]
+
+[tool.direct-client.network]
+contain_egress = false
+
+[telemetry.hub]
+kind = "otlp"
+destination = "http://hub.boxes:4318"
+headers = { x-fleet-box = "@NAME@", x-fleet-group = "@TEAM@", x-fleet-agent = "@AGENT@" }

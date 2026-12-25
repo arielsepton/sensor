@@ -27,6 +27,7 @@ spec:
   selector: { app: server }
   ports:
   - { name: https, port: 18443 }
+  - { name: demo, port: 443, targetPort: 18443 }
   - { name: closed, port: 18444 }
 ---
 apiVersion: v1

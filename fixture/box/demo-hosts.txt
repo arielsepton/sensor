@@ -1,0 +1,12 @@
+api.anthropic.com
+api.openai.com
+github.com
+api.github.com
+registry.npmjs.org
+pypi.org
+huggingface.co
+api.linear.app
+slack.com
+content.dropboxapi.com
+upload.example.com
+updates.example.net

@@ -5,6 +5,7 @@ import concurrent.futures
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -17,17 +18,18 @@ HUB_IMAGE = "box-sensor-hub"
 DIRECT, SILENT = "/opt/fixture/direct-client", "silent"
 
 
-def start_hub(source):
+def start_hub(source, manifest="k8s/hub.yaml", tags=""):
     with tempfile.TemporaryDirectory() as folder:
         subprocess.run(
-            ["go", "build", "-o", f"{folder}/hub", "."], cwd=source, check=True,
+            ["go", "build", "-tags", tags, "-o", f"{folder}/hub", "."], cwd=source, check=True,
             env={**os.environ, "CGO_ENABLED": "0", "GOOS": "linux", "GOARCH": "arm64"},
         )  # fmt: skip
-        (pathlib.Path(folder) / "Dockerfile").write_text(f"FROM {IMAGE}\nCOPY hub /hub\n")
+        (pathlib.Path(folder) / "Dockerfile").write_text(f"FROM {IMAGE}\nCOPY hub base.dw /\n")
+        shutil.copy(pathlib.Path(source) / "base.dw", folder)
         docker("build", "-q", "-t", HUB_IMAGE, folder)
     archive = subprocess.Popen(["docker", "save", f"{HUB_IMAGE}:latest"], stdout=subprocess.PIPE)
     call("docker", "exec", "-i", NODE, "ctr", "-n", "k8s.io", "images", "import", "-", stdin=archive.stdout)
-    kubectl("apply", "-f", str(ROOT / "k8s/hub.yaml"))
+    kubectl("apply", "-f", str(ROOT / manifest))
     kubectl("-n", "boxes", "wait", "--for=condition=Ready", "pod/hub", "--timeout=60s")
     kubectl("-n", "box-sensor", "set", "env", "ds/box-sensor", "HUB_URL=http://hub.boxes:4318")
     kubectl("-n", "box-sensor", "rollout", "status", "ds/box-sensor", "--timeout=60s")

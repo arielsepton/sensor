@@ -1,0 +1,51 @@
+# The policy API and the UI listen on loopback, so no box can reach them. Boxes read the policy
+# files through a second container that cannot change them.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: hub
+  namespace: boxes
+  labels: { app: hub }
+spec:
+  volumes:
+  - { name: data, emptyDir: {} }
+  containers:
+  - name: hub
+    image: box-sensor-hub:latest
+    imagePullPolicy: Never
+    command:
+    - bash
+    - -c
+    - |
+      cat /base.dw /fixture/demo-rule.dw > /tmp/base.dw
+      exec /hub -telemetry=0.0.0.0:4318 -control=127.0.0.1:4319 -data=/data -base-policy=/tmp/base.dw
+    volumeMounts:
+    - { name: data, mountPath: /data }
+    readinessProbe:
+      tcpSocket: { port: 4318 }
+  - name: policies
+    image: box-sensor-fixture:latest
+    imagePullPolicy: Never
+    command: [python3, -m, http.server, "8080", --directory, /data]
+    volumeMounts:
+    - { name: data, mountPath: /data, readOnly: true }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hub
+  namespace: boxes
+spec:
+  selector: { app: hub }
+  ports:
+  - { name: otlp, port: 4318 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: policies
+  namespace: boxes
+spec:
+  selector: { app: hub }
+  ports:
+  - { name: http, port: 8080 }

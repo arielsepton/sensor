@@ -16,10 +16,10 @@ import time
 
 from prove import IMAGE, OUT, ROOT, TETRAGON, case_windows, docker, kernel_connections, lost_events, report
 
-CLUSTER = "box-sensor"
+CLUSTER = os.environ.get("CLUSTER", "box-sensor")
 NODE = f"{CLUSTER}-control-plane"
 SENSOR_IMAGE = "box-sensor"
-KUBECONFIG = ROOT / ".kind/kubeconfig"
+KUBECONFIG = ROOT / ".kind" / CLUSTER
 ENVIRONMENT = {**os.environ, "KUBECONFIG": str(KUBECONFIG)}
 TETRAGON_POD = ("-n", "kube-system", "exec", "ds/tetragon", "-c", "tetragon", "--")
 
@@ -38,7 +38,7 @@ def kubectl(*args, **options):
 def up():
     if CLUSTER not in call("kind", "get", "clusters").split():
         KUBECONFIG.parent.mkdir(exist_ok=True)
-        call("kind", "create", "cluster", "--config", str(ROOT / "k8s/cluster.yaml"), "--wait", "90s")
+        call("kind", "create", "cluster", "--name", CLUSTER, "--config", str(ROOT / "k8s/cluster.yaml"), "--wait", "90s")
     docker("build", "-q", "-t", IMAGE, "-f", str(ROOT / "fixture/Dockerfile"), str(ROOT))
     docker("build", "-q", "-t", SENSOR_IMAGE, str(ROOT / "sensor"))
     if not docker("images", "-q", TETRAGON):
@@ -56,6 +56,9 @@ def up():
     kubectl("delete", "namespace", "boxes", "box-sensor", "--ignore-not-found", "--wait")
     kubectl("apply", "-f", str(ROOT / "k8s/server.yaml"), "-f", str(ROOT / "deploy/policy.yaml"))
     kubectl("-n", "boxes", "wait", "--for=condition=Ready", "pod/server", "pod/collector", "--timeout=60s")
+    # A sensor that starts before the policy is active correctly reports a fault.
+    active = """wget -qO- http://127.0.0.1:2112/metrics | grep -q '^tetragon_tracingpolicy_loaded{state="enabled"} 1'"""
+    kubectl(*TETRAGON_POD, "sh", "-c", f"for i in $(seq 100); do {active} && exit; sleep 0.2; done; exit 1")
     manifest = (ROOT / "deploy/sensor.yaml").read_text()
     old = 'name: HUB_URL, value: ""'
     assert manifest.count(old) == 1
@@ -67,11 +70,15 @@ def up():
     return address
 
 
-def run_pod(name, address, config="box", observe="true", command=None):
+def box_pod(name, address, config="box", observe="true"):
     text = (ROOT / "k8s/box-pod.yaml").read_text()
     for old, new in (("NAME", name), ("OBSERVE", observe), ("SERVER_IP", address), ("CONFIG", config)):
         text = text.replace(old, new)
-    manifest = json.loads(kubectl("create", "--dry-run=client", "-o", "json", "-f", "-", input=text))
+    return json.loads(kubectl("create", "--dry-run=client", "-o", "json", "-f", "-", input=text))
+
+
+def run_pod(name, address, config="box", observe="true", command=None):
+    manifest = box_pod(name, address, config, observe)
     if command:
         manifest["spec"]["containers"][0]["command"] = command
     kubectl("apply", "-f", "-", input=json.dumps(manifest))

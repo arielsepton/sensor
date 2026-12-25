@@ -41,6 +41,25 @@ It needs Docker on ARM64, Python 3 and `gh`. `demo-k8s` also needs `kind`, `kube
 
 `demo` runs Tetragon as a **privileged** container that watches the whole Docker VM. `demo-k8s` creates a kind cluster named `box-sensor` with its own kubeconfig file, installs Tetragon with its Helm chart (not privileged, but with `SYS_ADMIN` and `SYS_PTRACE`), and observes all outbound TCP connections of the pods with the label. In `demo`, the probes only report connections to ports 18443 and 18444. Process arguments are redacted in both. Each run removes its containers or its cluster at the end.
 
+## See it live
+
+`make demo-ui` starts a kind cluster named `box-demo` that stays, with four real boxes, the sensor, and the Strands Fleet hub with its UI on <http://127.0.0.1:5190/>. Each box gets the newest policy of the hub when its pod starts. All hosts of the agents are the test server in the cluster, so no request leaves it.
+
+1. **A block that is not in effect yet.** Open Dropbox on the map, and block it. The boxes that use it get an amber line, because they still run with the older policy. Delete a pod, and its new box loads the block:
+   ```bash
+   KUBECONFIG=.kind/box-demo kubectl -n boxes delete pod -l app=docs-writer
+   ```
+2. **A tool that goes around Box.** `release-notes` runs a tool with `contain_egress = false`. The map shows it as a dashed red line.
+3. **A denial that held.** In the Blocked tab, `docs-writer` and `code-review` have denied requests, and the sensor saw no data leave.
+
+Ctrl-C stops the UI, not the cluster. This opens the UI again:
+
+```bash
+KUBECONFIG=.kind/box-demo kubectl -n boxes port-forward pod/hub 5190:4319
+```
+
+`make demo-ui` always starts with a new cluster, and `make demo-ui-down` deletes it. "Simulate an attack" does not work with these boxes.
+
 ## Result
 
 Every case matched in 20 of 20 runs, in Docker and in Kubernetes. In Kubernetes, every connection had the right pod, and a pod without the label gave no events. The sensor's records were equal to Tetragon's raw events for all 1,080 connections, across a rotation of the event file.
@@ -71,7 +90,7 @@ Every case matched in 20 of 20 runs, in Docker and in Kubernetes. In Kubernetes,
 
 - The join uses the order of events and an undocumented ID format. The local port of the connection in Box's record would make it exact.
 - Two denied connections that are open at the same time look the same, so a swap between them would not be noticed.
-- The sensor does not match connections to decisions. The test does that now, and the hub will do it later. The hub ignores the sensor's records today.
+- The sensor does not match connections to decisions. The hub does that.
 - The sensor checks Tetragon each 30 seconds, so it can miss a shorter Tetragon restart. Connections that were open during a restart are counted as `connections_unseen`, not reported.
 - Each send call is one kernel event. The cost at high traffic is not measured.
 - `tcp_sendmsg` gives the bytes that the process asked to send, TLS included.
