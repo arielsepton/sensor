@@ -44,6 +44,9 @@ func main() {
 	run(ctx, s, send)
 }
 
+// retryHealthEvery is short, because the hub trusts no denial while a sensor is faulty.
+const retryHealthEvery = 5 * time.Second
+
 func run(ctx context.Context, s settings, send sink) {
 	exporter := NewExporter(send, time.Second, 30*time.Second, func(err error) { log.Printf("export: %v", err) })
 	exporting, stopExporting := context.WithCancel(context.Background())
@@ -84,11 +87,15 @@ func run(ctx context.Context, s settings, send sink) {
 			}
 			health.ConnectionsOpen, health.ConnectionsUnseen = tracker.Open(), tracker.Unseen
 			health.RecordsDropped = exporter.Dropped() + tracker.Untracked
-			health.Problems = diagnose(reported, health, file.get(), metricsError, metrics.policies)
+			health.Problems = diagnose(reported, health, file.get(), metricsError, metrics)
 			health.Healthy = len(health.Problems) == 0
 			reported = health
 			exporter.Add(Record{Health: new(health)})
-			checkup.Reset(s.healthEvery)
+			next := s.healthEvery
+			if !health.Healthy {
+				next = min(next, retryHealthEvery)
+			}
+			checkup.Reset(next)
 		case <-ctx.Done():
 			exportConnections(exporter, tracker.Report(time.Now().Add(s.reportEvery)))
 			return

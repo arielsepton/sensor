@@ -28,3 +28,6 @@ for i in 1 2 3 4; do
   requests+=(-sS -m 5 -o /dev/null -X DELETE "$server/concurrent_denied_$i" --next)
 done
 run concurrent /usr/bin/curl -Z --parallel-immediate "${requests[@]::${#requests[@]}-1}"
+if [ "$CASES" = hub ]; then
+  for i in {1..50}; do run repeated get "$server/repeated"; done
+fi

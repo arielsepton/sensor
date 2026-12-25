@@ -3,9 +3,11 @@ package main
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -29,11 +31,13 @@ type Health struct {
 type tetragonMetrics struct {
 	policies int64
 	lost     int64
+	exported int64
 }
 
 var (
 	lostCounter   = regexp.MustCompile(`^tetragon_\w*(?:missed|lost|dropped)\w*(?:\{.*\})? (\S+)$`)
 	enabledPolicy = regexp.MustCompile(`^tetragon_tracingpolicy_loaded\{state="enabled"\} (\S+)$`)
+	exportedCount = regexp.MustCompile(`^tetragon_events_exported_total (\S+)$`)
 )
 
 const metricsTimeout = 3 * time.Second
@@ -69,6 +73,9 @@ func parseTetragonMetrics(body io.Reader) (tetragonMetrics, error) {
 		if match := enabledPolicy.FindStringSubmatch(scanner.Text()); match != nil {
 			metrics.policies = count(match[1])
 		}
+		if match := exportedCount.FindStringSubmatch(scanner.Text()); match != nil {
+			metrics.exported = count(match[1])
+		}
 	}
 	return metrics, scanner.Err()
 }
@@ -79,14 +86,16 @@ func count(text string) int64 {
 }
 
 // diagnose compares two reports, because an old loss says nothing about the current records.
-func diagnose(previous, current Health, fileError, metricsError error, policies int64) []string {
+func diagnose(previous, current Health, fileError, metricsError error, tetragon tetragonMetrics) []string {
 	problems := []string{}
-	if fileError != nil {
+	// Tetragon creates its file with the first event, so an idle node has none.
+	idle := errors.Is(fileError, os.ErrNotExist) && metricsError == nil && tetragon.exported == 0
+	if fileError != nil && !idle {
 		problems = append(problems, "The sensor cannot read Tetragon's event file.")
 	}
 	if metricsError != nil {
 		problems = append(problems, "Tetragon does not answer.")
-	} else if policies == 0 {
+	} else if tetragon.policies == 0 {
 		problems = append(problems, "Tetragon has no active policy.")
 	}
 	if current.EventsLost > previous.EventsLost {
