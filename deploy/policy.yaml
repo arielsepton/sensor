@@ -1,0 +1,35 @@
+# One for each namespace with boxes. Loopback traffic never leaves the pod.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata:
+  name: box-connections
+  namespace: boxes
+spec:
+  podSelector:
+    matchLabels:
+      box-sensor/observe: "true"
+  kprobes:
+  - call: tcp_connect
+    syscall: false
+    args:
+    - index: 0
+      type: sock
+    selectors: &outbound
+    - matchArgs:
+      - index: 0
+        operator: NotDAddr
+        values: ["127.0.0.0/8", "::1/128"]
+  - call: tcp_sendmsg
+    syscall: false
+    args:
+    - index: 0
+      type: sock
+    - index: 2
+      type: int
+    selectors: *outbound
+  - call: tcp_close
+    syscall: false
+    args:
+    - index: 0
+      type: sock
+    selectors: *outbound

@@ -1,0 +1,8 @@
+# The node of a kind cluster is a container, so Tetragon needs the real host's process list.
+tetragon:
+  hostProcPath: /procHost
+  # Only prove.py reads the namespaces.
+  enableProcessNs: true
+  resources:
+    limits:
+      memory: 700Mi

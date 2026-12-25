@@ -1,0 +1,10 @@
+@id("connect_test_server")
+permit (principal, action == Box::Action::"net:connect", resource)
+when { context.input.host == "server.test" };
+
+@id("read_test_server")
+permit (principal, action == Box::Action::"http:request", resource)
+when { context.input.host == "server.test" && context.input.method == "GET" };
+
+@id("run_direct_client")
+permit (principal, action in [Box::Action::"shell:exec", Box::Action::"shell:spawn"], resource);

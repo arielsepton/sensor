@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: NAME
+  namespace: boxes
+  labels:
+    box-sensor/observe: "OBSERVE"
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  hostUsers: false
+  hostAliases:
+  - ip: SERVER_IP
+    hostnames: [server.test, other.test]
+  securityContext: { runAsNonRoot: true, runAsUser: 991, runAsGroup: 991, fsGroup: 991 }
+  volumes:
+  - { name: out, emptyDir: {} }
+  containers:
+  - name: box
+    image: box-sensor-fixture:latest
+    imagePullPolicy: Never
+    command: [bash, -c, 'timeout 60 /opt/box/box run --config /fixture/CONFIG.toml; echo; echo DECISIONS; cat /out/box-main.jsonl 2>/dev/null; true']
+    env:
+    - { name: SSL_CERT_FILE, value: /certs/ca.pem }
+    volumeMounts:
+    - { name: out, mountPath: /out }
+    resources:
+      limits: { memory: 256Mi }
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities: { drop: [ALL] }
+      seccompProfile: { type: Unconfined }
+      procMount: Unmasked
