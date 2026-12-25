@@ -4,6 +4,15 @@ Box says what it decided. The sensor says what happened.
 
 The sensor observes the network traffic of a [Strands Box](https://github.com/strands-agents/box) from outside the box. It reads the kernel events of [Tetragon](https://github.com/cilium/tetragon), and writes one record for each outbound TCP connection: which box, which process, where to, how many bytes, and whether it went through Box's gateway or around it.
 
+## How it works
+
+![Box and Box Sensor each send OpenTelemetry records to the Strands Fleet hub, which compares them](docs/data-flow.svg)
+
+1. **Box** decides on each request, and sends its decisions as OpenTelemetry (OTLP) logs and traces.
+2. **Tetragon** uses eBPF to see each TCP connection that leaves the pod, also those of a tool that goes around Box.
+3. **Box Sensor** makes one record for each connection, and sends it as an OTLP log.
+4. **The Strands Fleet hub** compares what Box decided with what happened. Another OTLP receiver can store the sensor's records, but it does not make this comparison.
+
 ## Install on Kubernetes
 
 The sensor is a DaemonSet with one pod on each node. It needs no kernel rights and no Kubernetes API access. It reads Tetragon's event file through a read-only mount. Tetragon needs `SYS_ADMIN` and `SYS_PTRACE`, so a cluster administrator must install it.
