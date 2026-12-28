@@ -46,6 +46,20 @@ The sensor is a DaemonSet with one pod on each node. It needs no kernel rights a
 3. Set the namespace in `deploy/policy.yaml`, and apply it. It observes pods with the label `box-sensor/observe: "true"`.
 4. Set `HUB_URL` in `deploy/sensor.yaml`, and apply it. With an empty address, the sensor writes JSON lines to its log.
 
+## Settings
+
+Pass these flags to `box-sensor` (defaults match `sensor/main.go`):
+
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `-events` | `/var/log/tetragon/tetragon.log` | Tetragon's JSON event file |
+| `-tetragon-metrics` | `http://127.0.0.1:2112/metrics` | Tetragon's metrics address |
+| `-hub` | empty (stdout) | Base address of an OTLP receiver, for example `http://hub:4318`. When empty, writes JSON lines to stdout. |
+| `-node` | `NODE_NAME` | Name of this node (uses the `NODE_NAME` environment variable when not set) |
+| `-box-binary` | `/opt/box/box` | Path of the Box program inside its container |
+| `-report-every` | `10s` | Time between updates of an open connection |
+| `-health-every` | `30s` | Time between health records |
+
 ## See it live
 
 `make demo-ui` starts a kind cluster named `box-demo` that stays, with five real boxes, the sensor, and the Strands Fleet hub with its UI on <http://127.0.0.1:5190/>. Each box gets the newest policy of the hub when its pod starts. All hosts of the agents are the test server in the cluster, so no request leaves it.
