@@ -11,7 +11,7 @@ make demo-k8s
 make demo-hub
 ```
 
-It needs Docker on ARM64, Python 3 and `gh`. `demo-k8s` also needs `kind`, `kubectl` and `helm`. `demo-hub` also needs Go and the source of the Strands Fleet hub, by default in `../strands-fleet-sensor/hub`. It sends live records of two real boxes and the sensor to that hub, and checks what the hub finds. The sensor's unit tests run with `go test .` in `sensor/`. Tested on Docker Desktop for Mac, kernel 7.0.14, Kubernetes 1.37.
+It needs Docker on ARM64, Python 3 and `gh`. `demo-k8s` also needs `kind`, `kubectl` and `helm`. `demo-hub` also needs Go and the source of the Strands Fleet hub, by default in `../strands-fleet-sensor/hub` (`git clone https://github.com/boxfleet/fleet ../strands-fleet-sensor`). It sends live records of two real boxes and the sensor to that hub, and checks what the hub finds. The sensor's unit tests run with `go test .` in `sensor/`. Tested on Docker Desktop for Mac, kernel 7.0.14, Kubernetes 1.37.
 
 `demo` runs Tetragon as a **privileged** container that watches the whole Docker VM. `demo-k8s` creates a kind cluster named `box-sensor` with its own kubeconfig file, installs Tetragon with its Helm chart (not privileged, but with `SYS_ADMIN` and `SYS_PTRACE`), and observes all outbound TCP connections of the pods with the label. In `demo`, the probes only report connections to ports 18443 and 18444. Process arguments are redacted in both. Each run removes its containers or its cluster at the end.
 
