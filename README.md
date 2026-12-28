@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/images/logo.svg" width="104" alt="">
   <h1>Box Sensor</h1>
-  <p><strong>See what a sandboxed AI agent really sent, from outside its sandbox.</strong></p>
+  <p><strong>See where a sandboxed AI agent really connects, from outside its sandbox.</strong></p>
   <p>
     <a href="https://github.com/boxfleet/sensor/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/boxfleet/sensor/test.yml?branch=main&label=tests" alt="Tests"></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/boxfleet/sensor" alt="Apache-2.0 license"></a>
@@ -30,9 +30,7 @@ The sensor observes the network traffic of a [Strands Box](https://github.com/st
 
 ## What is tested
 
-Every case matched in 20 of 20 runs, in Docker and in Kubernetes. In Kubernetes, every connection had the right pod, and a pod without the label gave no events. The sensor's records were equal to Tetragon's raw events for all 1,080 connections, across a rotation of the event file.
-
-[Test results](docs/findings.md) has each case, what we learned, and how to run the test yourself.
+Eight cases gave the expected result in 20 of 20 runs, in Docker and in Kubernetes. [Test results](docs/findings.md) has each case, what we learned, and how to run the test yourself.
 
 ## Install on Kubernetes
 
@@ -49,6 +47,12 @@ The sensor is a DaemonSet with one pod on each node. It needs no kernel rights a
 ## See it live
 
 `make demo-ui` starts a kind cluster named `box-demo` that stays, with five real boxes, the sensor, and the Strands Fleet hub with its UI on <http://127.0.0.1:5190/>. Each box gets the newest policy of the hub when its pod starts. All hosts of the agents are the test server in the cluster, so no request leaves it.
+
+It needs Docker on ARM64, Python 3, `gh`, `kind`, `kubectl`, `helm`, Go 1.27, Node 24 and a clone of Strands Fleet beside this folder:
+
+```bash
+git clone https://github.com/boxfleet/fleet ../strands-fleet-sensor
+```
 
 1. **A block that is not in effect yet.** Open Dropbox on the map, and block it. The boxes that use it get an amber line, because they still run with the older policy. Delete a pod, and its new box loads the block:
    ```bash
@@ -79,22 +83,22 @@ If the receiver is away, the sensor keeps up to 20,000 records, tries again, and
 
 ## Limits
 
-- The join uses the order of events and an undocumented ID format. The local port of the connection in Box's record would make it exact.
+- The sensor does not match connections to decisions. The hub does that, by the order of events and an undocumented ID format. The local port of the connection in Box's record would make the match exact.
+- Tetragon can miss the connections of a new pod in its first 50 ms. Box starts more slowly than that, so its connections were all seen.
 - Two denied connections that are open at the same time look the same, so a swap between them would not be noticed.
-- The sensor does not match connections to decisions. The hub does that.
 - The sensor checks Tetragon each 30 seconds, so it can miss a shorter Tetragon restart. Connections that were open during a restart are counted as `connections_unseen`, not reported.
 - Each send call is one kernel event. The cost at high traffic is not measured.
 - `tcp_sendmsg` gives the bytes that the process asked to send, TLS included.
 - The gateway is recognized by its process ID and its network namespace. A process that takes over the gateway looks like the gateway.
-- Not tested: several nodes, managed Kubernetes, other kernels, x86-64, high load, WebSocket, HTTP/2, IPv6 and UDP.
+- Not tested: several nodes, managed Kubernetes, other kernels, x86-64, high load, WebSocket, HTTP/2 and IPv6. UDP is not observed.
 
-## Projects that work together
+## Related projects
 
 | Project | What it does |
 | --- | --- |
 | [Strands Box Operator](https://github.com/boxfleet/strands-box-operator) | Runs each agent in a Strands Box on Kubernetes and changes its policy while it runs. |
 | [Strands Fleet](https://github.com/boxfleet/fleet) | Shows live what each agent calls and what its policy denies. |
-| **Box Sensor** (this one) | Sees each connection of a box in the kernel, also one that goes around Box. |
+| **Box Sensor** (this one) | Sees each TCP connection of a box in the kernel, also one that goes around Box. |
 | [boxtester](https://github.com/boxtester-dev/boxtester) | Tests your sandbox settings on your machine and in CI. |
 
 ## License
